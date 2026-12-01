@@ -1,0 +1,67 @@
+=== T-431-r4 插桩取证 ===
+base commit: 4c95d65 | 被插桩源码: r3-WIP-runtimeStore-session-alignment.ts（存档逐行原样+纯日志）
+运行时间: 2026-12-01T09:00:02.837Z
+
+########## S1: ⑦ 快照水位对齐序列（GPT 点名） ##########
+[trace S1#01] applyEnvelope ENTER sid=s1 seq=1 type=user.prompt epoch=epoch-1 | session=∅
+[trace S1#02] unaligned branch: seq=1 ★此处应有 push 进 buffer——原码此处无 push（待证） buffer(before)=[]
+[trace S1#03] no matching watermark → 无排水尝试
+[trace S1#04] unaligned branch EXIT return='buffered' buffer(after)=[] | aligned=false epoch=epoch-1 cursor=∅ buffer=[]
+S1 step1: applyEnvelope(seq1 user.prompt) → buffered
+  [state] after seq1: aligned=false cursor=∅ buffer=[] tail=""
+[trace S1#05] applyEnvelope ENTER sid=s1 seq=3 type=provider.text_delta epoch=epoch-1 | aligned=false epoch=epoch-1 cursor=∅ buffer=[]
+[trace S1#06] unaligned branch: seq=3 ★此处应有 push 进 buffer——原码此处无 push（待证） buffer(before)=[]
+[trace S1#07] no matching watermark → 无排水尝试
+[trace S1#08] unaligned branch EXIT return='buffered' buffer(after)=[] | aligned=false epoch=epoch-1 cursor=∅ buffer=[]
+S1 step2: applyEnvelope(seq3 text_delta '补') → buffered
+  [state] after seq3: aligned=false cursor=∅ buffer=[] tail=""
+[trace S1#09] applySnapshot ENTER sid=s1 epoch=epoch-1 lastSeq=1 | aligned=false epoch=epoch-1 cursor=∅ buffer=[]
+[trace S1#10] applySnapshot epoch-switch: state.epoch=∅ → epoch-1（全弃重建）
+[trace S1#11] alignBuffered: input=[] filtered(live)=[] snapshotEpoch=epoch-1 lastSeq=1
+[trace S1#12] alignBuffered exit: ALIGNED events=[] lastSeq=1
+[trace S1#13] applySnapshot applying 0 buffered event(s): []
+[trace S1#14] applySnapshot EXIT aligned lastApplied=1 | aligned=true epoch=epoch-1 cursor=1 buffer=[]
+S1 step3: applySnapshot(snap(1)) → aligned  ←★ 语义上 buffer 应含 [1,3]、缺 2 → 必须 'gap'
+  [state] after snap(1): aligned=true cursor=1 buffer=[] tail=""
+[trace S1#15] applyEnvelope ENTER sid=s1 seq=4 type=provider.text_delta epoch=epoch-1 | aligned=true epoch=epoch-1 cursor=1 buffer=[]
+[trace S1#16] realtime gap branch: seq=4 > cursor+1=2 → 入缓冲+转未对齐
+[trace S1#17] realtime gap branch EXIT return='gap' | aligned=false epoch=epoch-1 cursor=1 buffer=[4]
+S1 step4: applyEnvelope(seq4 '仍缺口') → gap
+  [state] after seq4: aligned=false cursor=1 buffer=[4] tail=""
+[trace S1#18] applyEnvelope ENTER sid=s1 seq=2 type=run.started epoch=epoch-1 | aligned=false epoch=epoch-1 cursor=1 buffer=[4]
+[trace S1#19] unaligned branch: seq=2 ★此处应有 push 进 buffer——原码此处无 push（待证） buffer(before)=[4]
+[trace S1#20] drain attempt from watermark: start=2
+[trace S1#21] drainContiguous ENTER sid=s1 from=2 buffer=[4]
+[trace S1#22] drainContiguous STOP at expected=2（缓冲无此 seq）
+[trace S1#23] unaligned branch EXIT return='buffered' buffer(after)=[4] | aligned=false epoch=epoch-1 cursor=1 buffer=[4]
+S1 step5: applyEnvelope(seq2 run.started) → buffered
+  [state] after seq2: aligned=false cursor=1 buffer=[4] tail=""
+
+########## S2: 实时缺口排水起点取证（cursor=1 时 seq5 缺口，seq2 到达应立即排水） ##########
+[trace S2#01] applySnapshot ENTER sid=s1 epoch=epoch-1 lastSeq=0 | session=∅
+[trace S2#02] applySnapshot epoch-switch: state.epoch=∅ → epoch-1（全弃重建）
+[trace S2#03] alignBuffered: input=[] filtered(live)=[] snapshotEpoch=epoch-1 lastSeq=0
+[trace S2#04] alignBuffered exit: ALIGNED events=[] lastSeq=0
+[trace S2#05] applySnapshot applying 0 buffered event(s): []
+[trace S2#06] applySnapshot EXIT aligned lastApplied=0 | aligned=true epoch=epoch-1 cursor=0 buffer=[]
+S2 step1: applySnapshot(snap(0)) → aligned
+[trace S2#07] applyEnvelope ENTER sid=s1 seq=1 type=run.started epoch=epoch-1 | aligned=true epoch=epoch-1 cursor=0 buffer=[]
+[trace S2#08] realtime apply: seq=1 == cursor+1 → reduce+commit
+[trace S2#09] applyEnvelope EXIT applied | aligned=true epoch=epoch-1 cursor=1 buffer=[]
+S2 step2: applyEnvelope(seq1 run.started) → applied
+  [state] after seq1 (cursor=1, 水位=0): aligned=true cursor=1 buffer=[] tail=""
+[trace S2#10] applyEnvelope ENTER sid=s1 seq=5 type=provider.text_delta epoch=epoch-1 | aligned=true epoch=epoch-1 cursor=1 buffer=[]
+[trace S2#11] realtime gap branch: seq=5 > cursor+1=2 → 入缓冲+转未对齐
+[trace S2#12] realtime gap branch EXIT return='gap' | aligned=false epoch=epoch-1 cursor=1 buffer=[5]
+S2 step3: applyEnvelope(seq5 '五') → gap （实时缺口 → gap）
+  [state] after seq5 gap: aligned=false cursor=1 buffer=[5] tail=""
+[trace S2#13] applyEnvelope ENTER sid=s1 seq=2 type=provider.text_delta epoch=epoch-1 | aligned=false epoch=epoch-1 cursor=1 buffer=[5]
+[trace S2#14] unaligned branch: seq=2 ★此处应有 push 进 buffer——原码此处无 push（待证） buffer(before)=[5]
+[trace S2#15] drain attempt from watermark: start=1
+[trace S2#16] drainContiguous ENTER sid=s1 from=1 buffer=[5]
+[trace S2#17] drainContiguous STOP at expected=1（缓冲无此 seq）
+[trace S2#18] unaligned branch EXIT return='buffered' buffer(after)=[5] | aligned=false epoch=epoch-1 cursor=1 buffer=[5]
+S2 step4: applyEnvelope(seq2 '二') → buffered  ←★ cursor=2 就绪，语义上应立即排水应用；若排水起点错用 wm+1=1 则滞留缓冲
+  [state] after seq2: aligned=false cursor=1 buffer=[5] tail=""
+
+=== 取证结束 ===
