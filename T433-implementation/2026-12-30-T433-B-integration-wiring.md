@@ -2421,7 +2421,7 @@ describe('T433-B W2.1 六轮 P1-2：Runtime 能力隔离（架构级）', () => 
 
 ## 7. 验证（生成器实跑提取）
 
-- `bun test` 全量：**918 pass / 1 fail**（90 文件；4066 断言；submissionIntegration **3/3**+submissionRuntimeHost 36/36+submissionRuntimeArchitecture 4/4+submissionStore 34/34）{env_flake_note}
+- `bun test` 全量：**918 pass / 1 fail**（90 文件；4066 断言；submissionIntegration **3/3**+submissionRuntimeHost 36/36+submissionRuntimeArchitecture 4/4+submissionStore 34/34）（环境性申报：1 个 fail 全部为 brain.test 帧等待用例 T-402/T-432 类——fae0820 无改动基线经 git stash A-B 三连对照同样必挂，属当前机器环境回归，与集成接线无关；逻辑测试全绿）
 - 根 tsconfig `tsc --noEmit` 零错
 - 最终提交：**`ed95a42`**（改动 3 文件 +176/-1）
 
